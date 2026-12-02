@@ -49,6 +49,7 @@ abstract class UpdatesScaffoldActivity : ComponentActivity() {
     private val viewModel by viewModels<UpdatesViewModel>()
     private var activeUpdaterController: UpdaterController? by mutableStateOf(null)
     private var controllerStateVersion: Int by mutableIntStateOf(0)
+    private var selectedUpdateId: String? by mutableStateOf(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +71,8 @@ abstract class UpdatesScaffoldActivity : ComponentActivity() {
                         uiState = uiState,
                         updaterController = activeUpdaterController,
                         controllerStateVersion = controllerStateVersion,
+                        selectedUpdateId = selectedUpdateId,
+                        onSelectUpdate = { selectedUpdateId = it },
                         onRefreshClick = { onRefreshClick() },
                         onLocalUpdateClick = { onLocalUpdateClick() },
                         onPreferencesClick = {
@@ -91,6 +94,11 @@ abstract class UpdatesScaffoldActivity : ComponentActivity() {
         controllerStateVersion++
     }
 
+    protected fun selectLocalUpdate() {
+        selectedUpdateId = Update.LOCAL_ID
+        notifyControllerStateChanged()
+    }
+
     open fun onRefreshClick() {}
     open fun onLocalUpdateClick() {}
     open fun exportUpdate(update: Update) {}
@@ -101,6 +109,8 @@ private fun UpdatesScaffoldContent(
     uiState: UpdatesViewModel.UiState,
     updaterController: UpdaterController?,
     controllerStateVersion: Int,
+    selectedUpdateId: String?,
+    onSelectUpdate: (String) -> Unit,
     onRefreshClick: () -> Unit,
     onLocalUpdateClick: () -> Unit,
     onPreferencesClick: () -> Unit,
@@ -130,6 +140,8 @@ private fun UpdatesScaffoldContent(
                 updates = uiState.updates,
                 updaterController = updaterController,
                 controllerStateVersion = controllerStateVersion,
+                selectedUpdateId = selectedUpdateId,
+                onSelectUpdate = onSelectUpdate,
                 showDialog = { actionDialogState.value = it },
                 onControllerStateChanged = onControllerStateChanged,
                 onRefreshClick = onRefreshClick,

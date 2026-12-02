@@ -69,6 +69,8 @@ internal fun UpdateStatusCard(
     updates: List<Update>,
     updaterController: UpdaterController?,
     controllerStateVersion: Int,
+    selectedUpdateId: String?,
+    onSelectUpdate: (String) -> Unit,
     showDialog: (AlertDialogState) -> Unit,
     onControllerStateChanged: () -> Unit,
     onRefreshClick: () -> Unit,
@@ -82,21 +84,23 @@ internal fun UpdateStatusCard(
     val streamEnabled by application.userPreferencesRepository.streamUpdatesFlow.collectAsState(
         initial = true,
     )
+    val localUpdate = updates.firstOrNull { it.downloadId == Update.LOCAL_ID }
     val candidates = remember(updates, updaterController, controllerStateVersion) {
-        updates.mapNotNull { updaterController?.getUpdate(it.downloadId) }
+        val visibleUpdates = localUpdate?.let { listOf(it) } ?: updates
+        visibleUpdates.mapNotNull { updaterController?.getUpdate(it.downloadId) }
     }
-    var selectedId by remember { mutableStateOf<String?>(null) }
     // An active installation/download must not be hidden by browsing another build.
     val active = candidates.firstOrNull {
         val operation = UpdateOperationState.from(updaterController!!, it)
         operation.isInstalling || operation.isDownloading || operation.isVerifying ||
             operation.phase == UpdateOperationPhase.WAITING_FOR_REBOOT
-    } ?: candidates.firstOrNull {
-        UpdateOperationState.from(updaterController!!, it).isDownloadPaused
     }
-    val update = active ?: candidates.firstOrNull { it.downloadId == selectedId }
-        ?: candidates.firstOrNull { it.downloadId == Update.LOCAL_ID }
+    val update = active ?: candidates.firstOrNull { it.downloadId == selectedUpdateId }
+        ?: candidates.firstOrNull {
+            UpdateOperationState.from(updaterController!!, it).isDownloadPaused
+        }
         ?: candidates.firstOrNull()
+    val otherUpdates = candidates.filter { it.downloadId != update?.downloadId }
     val operation = update?.let { UpdateOperationState.from(updaterController!!, it) }
     val item = update?.let {
         UpdateItemStateMapper(context, updaterController!!, streamEnabled).map(it, networkState)
@@ -116,8 +120,10 @@ internal fun UpdateStatusCard(
         onControllerStateChanged()
     }
     val check = rememberUpdatesCheckUiState(model.state).displayedState
-    val checking = check == UpdatesCheckState.Checking && active == null
-    val checkFailed = active == null &&
+    val showCheckStatus = localUpdate == null && active == null &&
+        operation?.isDownloadPaused != true
+    val checking = showCheckStatus && check == UpdatesCheckState.Checking
+    val checkFailed = showCheckStatus &&
         (check == UpdatesCheckState.Error || check == UpdatesCheckState.NoInternet)
     val installing = operation?.isInstalling == true || operation?.isVerifying == true
     val officialRelease = model.officialRelease
@@ -169,13 +175,18 @@ internal fun UpdateStatusCard(
                 UpdateActionType.START_DOWNLOAD -> R.string.status_download_action
                 UpdateActionType.PAUSE_DOWNLOAD -> R.string.status_pause_download_action
                 UpdateActionType.RESUME_DOWNLOAD -> R.string.status_resume_download_action
-                UpdateActionType.START_INSTALL -> R.string.status_install_action
+                UpdateActionType.START_INSTALL ->
+                    if (update?.downloadId == Update.LOCAL_ID) R.string.status_install_local_action
+                    else R.string.status_install_action
                 UpdateActionType.PAUSE_INSTALL -> R.string.status_pause_install_action
                 UpdateActionType.RESUME_INSTALL -> R.string.status_resume_install_action
                 else -> null
             }
             label?.let { context.getString(it) } ?: action.type.title(context)
-        } ?: stringResource(R.string.status_check_action)
+        } ?: stringResource(
+            if (localUpdate == null) R.string.status_check_action
+            else R.string.status_install_local_action,
+        )
     }
     val summary = when {
         checking -> null
@@ -310,7 +321,7 @@ internal fun UpdateStatusCard(
             }
         }
         var expanded by remember { mutableStateOf(false) }
-        if (candidates.size > 1 || item?.actions?.overflow?.isNotEmpty() == true) {
+        if (otherUpdates.isNotEmpty() || item?.actions?.overflow?.isNotEmpty() == true) {
             Box {
                 IconButton(onClick = { expanded = true }) {
                     Icon(Icons.Outlined.MoreVert, stringResource(R.string.status_more_actions))
@@ -323,11 +334,14 @@ internal fun UpdateStatusCard(
                             onClick = { expanded = false; perform(action) },
                         )
                     }
-                    candidates.forEach { candidate ->
+                    otherUpdates.forEach { candidate ->
                         DropdownMenuItem(
                             text = { Text(candidate.name.ifBlank { candidate.version }) },
                             enabled = active == null,
-                            onClick = { selectedId = candidate.downloadId; expanded = false },
+                            onClick = {
+                                onSelectUpdate(candidate.downloadId)
+                                expanded = false
+                            },
                         )
                     }
                 }

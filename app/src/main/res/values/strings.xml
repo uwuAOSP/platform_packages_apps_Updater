@@ -215,6 +215,7 @@
     <string name="status_pause_download_action">Pause download</string>
     <string name="status_resume_download_action">Resume download</string>
     <string name="status_install_action">Install update</string>
+    <string name="status_install_local_action">Install local update</string>
     <string name="status_installing_action">Installing</string>
     <string name="status_pause_install_action">Pause installation</string>
     <string name="status_resume_install_action">Resume installation</string>

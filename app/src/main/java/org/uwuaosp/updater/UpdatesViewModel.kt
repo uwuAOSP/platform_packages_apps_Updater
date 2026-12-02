@@ -37,16 +37,18 @@ class UpdatesViewModel(
         val hasUpdateCheckFailed: Boolean = false,
         val officialRelease: OfficialRelease? = null,
     ) {
+        val hasLocalUpdate = updates.any { it.downloadId == Update.LOCAL_ID }
         val updatesCheckModel = UpdatesCheckModel(
             state = when {
+                hasLocalUpdate -> UpdatesCheckState.Idle
                 isCheckingForUpdates -> UpdatesCheckState.Checking
                 !isOnline -> UpdatesCheckState.NoInternet
                 hasUpdateCheckFailed -> UpdatesCheckState.Error
                 else -> UpdatesCheckState.Idle
             },
             lastCheckedTimestamp = lastCheckedTimestamp,
-            canCheckForUpdates = isOnline && !isCheckingForUpdates,
-            officialRelease = officialRelease,
+            canCheckForUpdates = !hasLocalUpdate && isOnline && !isCheckingForUpdates,
+            officialRelease = officialRelease.takeUnless { hasLocalUpdate },
         )
     }
 
@@ -89,7 +91,7 @@ class UpdatesViewModel(
     }
 
     fun fetchUpdates() {
-        if (_uiState.value.isCheckingForUpdates) return
+        if (!_uiState.value.updatesCheckModel.canCheckForUpdates) return
 
         viewModelScope.launch {
             _uiState.update {

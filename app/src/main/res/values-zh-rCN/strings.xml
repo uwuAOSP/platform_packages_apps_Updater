@@ -154,6 +154,7 @@
     <string name="status_pause_download_action">暂停下载</string>
     <string name="status_resume_download_action">继续下载</string>
     <string name="status_install_action">安装更新</string>
+    <string name="status_install_local_action">安装本地更新</string>
     <string name="status_installing_action">正在安装</string>
     <string name="status_pause_install_action">暂停安装</string>
     <string name="status_resume_install_action">继续安装</string>

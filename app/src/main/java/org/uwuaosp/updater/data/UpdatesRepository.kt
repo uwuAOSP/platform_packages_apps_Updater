@@ -38,12 +38,17 @@ class UpdatesRepository(
      * notification if new updates are found. Callers observe [observeLocalUpdates] for results —
      * Room only emits when the stored data actually changes.
      *
-     * @return the timestamp of the fetch, or null if skipped due to no network.
+     * @return the timestamp of the fetch, or null if offline or a local package is imported.
      * @throws IOException on network or HTTP errors.
      * @throws SerializationException if the response cannot be parsed.
      */
     suspend fun fetchUpdates(): Long? {
         if (!networkMonitor.currentNetworkState.isOnline) return null
+
+        val localUpdates = withContext(Dispatchers.IO) {
+            localDataSource.getUpdates()
+        }.associateBy { it.downloadId }
+        if (Update.LOCAL_ID in localUpdates) return null
 
         if (!networkDataSource.hasConfiguredUpdateSource()) {
             // Version information only: never merge website releases into the OTA database.
@@ -56,10 +61,6 @@ class UpdatesRepository(
             return System.currentTimeMillis()
         }
         _officialRelease.value = null
-
-        val localUpdates = withContext(Dispatchers.IO) {
-            localDataSource.getUpdates()
-        }.associateBy { it.downloadId }
 
         withContext(Dispatchers.IO) {
             localUpdates.values.filter {

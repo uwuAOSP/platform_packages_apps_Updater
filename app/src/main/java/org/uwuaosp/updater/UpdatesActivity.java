@@ -164,6 +164,7 @@ public class UpdatesActivity extends UpdatesScaffoldActivity implements UpdateIm
             return;
         }
 
+        selectLocalUpdate();
         new AlertDialog.Builder(this)
                 .setTitle(R.string.local_update_import_success_title)
                 .setMessage(getString(
