@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
+on post-fs-data
+    mkdir /data/uwuaosp_updates 0770 system cache encryption=Attempt
+    restorecon /data/uwuaosp_updates
